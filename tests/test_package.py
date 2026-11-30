@@ -82,7 +82,7 @@ class PackageTests(unittest.TestCase):
                 self.assertEqual(manifest["browser_specific_settings"]["gecko"]["data_collection_permissions"]["required"], ["none"])
                 self.assertEqual(manifest["browser_specific_settings"]["gecko"]["id"], "locoverte@jmakau.de")
                 self.assertEqual(manifest["permissions"], ["activeTab", "scripting"])
-                self.assertEqual(manifest["version"], "0.2.10")
+                self.assertEqual(manifest["version"], "0.3.0")
 
                 media_bundle = archive.read("vendor/generated/media-vendor.js").decode("utf-8")
                 self.assertLess(max(map(len, media_bundle.splitlines())), 20_000)
