@@ -41,12 +41,12 @@
         <p class="intro" data-i18n="intro">Convert and optimize files locally.</p>
       </header>
 
-      <input id="file-input" type="file" multiple accept=".jpg,.jpeg,.png,.webp,.avif,.bmp,.gif,.tif,.tiff,.heic,.heif,.pdf,.mp3,.m4a,audio/mp4,.aac,audio/aac,.wav,.ogg,.flac,.mp4,video/mp4,.mov,video/quicktime,.webm,video/webm,.mkv,video/x-matroska,.ts,video/mp2t,.docx,.xlsx,.pptx" hidden>
+      <input id="file-input" type="file" multiple accept=".jpg,.jpeg,.png,.webp,.avif,.bmp,.gif,.tif,.tiff,.heic,.heif,.pdf,.zip,application/zip,.mp3,.m4a,audio/mp4,.aac,audio/aac,.wav,.ogg,.flac,.mp4,video/mp4,.mov,video/quicktime,.webm,video/webm,.mkv,video/x-matroska,.ts,video/mp2t,.docx,.xlsx,.pptx" hidden>
       <section id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="Choose a file" data-i18n-aria-label="chooseFile">
         <svg class="drop-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 15h8m-4-4v8"/></svg>
         <strong id="drop-label">Drop a file here</strong>
         <span class="drop-help" data-i18n="orChoose">or click to choose</span>
-        <small class="drop-help" data-i18n="supportedFormats">Images, PDF, audio, video and Office</small>
+        <small class="drop-help" data-i18n="supportedFormats">Images, PDF, ZIP, audio, video and Office</small>
       </section>
       <div class="clipboard-action-row">
         <button id="paste-image" class="clipboard-action" type="button">
@@ -68,6 +68,11 @@
         </div>
 
         <div class="settings">
+          <div id="zip-unlock-options" class="zip-unlock-options" hidden>
+            <strong data-i18n="unlockZipTitle">Remove ZIP password</strong>
+            <p class="field-help" data-i18n="unlockZipHelp">Enter the password once. Decryption stays local; the original archive remains unchanged.</p>
+            <div class="adjust-field"><label for="zip-password" data-i18n="downloadPassword">Password</label><input id="zip-password" type="password" maxlength="256" autocomplete="current-password"></div>
+          </div>
           <div id="format-row" class="control-group format-row">
             <label for="format" data-i18n="outputFormat">Output format</label>
             <select id="format"></select>
@@ -112,6 +117,13 @@
             <div class="adjust-field">
               <label for="output-name" data-i18n="outputName">File name (optional, without extension)</label>
               <input id="output-name" type="text" maxlength="100" autocomplete="off" data-i18n-placeholder="outputNamePlaceholder" placeholder="Keep suggested name">
+            </div>
+            <div class="download-protection">
+              <label class="metadata-option"><input id="protect-download" type="checkbox"><span><strong data-i18n="protectDownload">Password-protect download</strong><small data-i18n="protectDownloadHelp">Creates an AES-256 encrypted ZIP. The file name remains visible; the password stays in this tab.</small></span></label>
+              <div id="protection-fields" class="password-fields" hidden>
+                <div class="adjust-field"><label for="download-password" data-i18n="downloadPassword">Password</label><input id="download-password" type="password" minlength="8" maxlength="256" autocomplete="new-password"></div>
+                <div class="adjust-field"><label for="download-password-confirm" data-i18n="confirmPassword">Confirm password</label><input id="download-password-confirm" type="password" minlength="8" maxlength="256" autocomplete="new-password"></div>
+              </div>
             </div>
           </details>
           <div id="estimate" class="estimate" aria-live="polite" hidden></div>
@@ -169,6 +181,13 @@
             <div id="batch-quality-direction" class="range-hints"><span data-i18n="gentleHint">Gentle · high quality</span><span data-i18n="strongHint">Strong · lower quality</span></div>
           </div>
           <p id="batch-pdf-notice" class="warning" data-i18n="batchPdfNotice" hidden>Strong PDF compression creates image-only pages.</p>
+          <div class="download-protection batch-protection">
+            <label class="metadata-option"><input id="batch-protect-download" type="checkbox"><span><strong data-i18n="protectBatchDownloads">Password-protect downloads</strong><small data-i18n="protectDownloadHelp">Creates an AES-256 encrypted ZIP. The file name remains visible; the password stays in this tab.</small></span></label>
+            <div id="batch-protection-fields" class="password-fields" hidden>
+              <div class="adjust-field"><label for="batch-download-password" data-i18n="downloadPassword">Password</label><input id="batch-download-password" type="password" minlength="8" maxlength="256" autocomplete="new-password"></div>
+              <div class="adjust-field"><label for="batch-download-password-confirm" data-i18n="confirmPassword">Confirm password</label><input id="batch-download-password-confirm" type="password" minlength="8" maxlength="256" autocomplete="new-password"></div>
+            </div>
+          </div>
           <div class="process-actions">
             <button id="batch-process" class="primary-button" type="button" data-i18n="batchProcess">Process all locally</button>
             <button id="batch-cancel" class="secondary-button" type="button" data-i18n="cancel" hidden>Cancel</button>

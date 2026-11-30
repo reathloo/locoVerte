@@ -26,8 +26,100 @@ async function crc32(blob, signal) {
   return (value ^ 0xffffffff) >>> 0;
 }
 
-export async function zipBlobs(entries, signal) {
+async function encryptedZipBlobs(entries, signal, password) {
+  const { BlobReader, BlobWriter, ZipWriter } = await import('../vendor/generated/zip-vendor.js');
+  signal.throwIfAborted();
+  const writer = new ZipWriter(new BlobWriter('application/zip'), {
+    password,
+    encryptionStrength: 3,
+    level: 0,
+    signal,
+    useWebWorkers: false,
+  });
+  for (const { name, blob } of entries) {
+    signal.throwIfAborted();
+    await writer.add(name, new BlobReader(blob), { signal });
+  }
+  signal.throwIfAborted();
+  return writer.close();
+}
+
+function zipError(key) {
+  const error = new Error(t(key));
+  error.handledZipError = true;
+  return error;
+}
+
+function safeZipEntryName(name) {
+  const normalized = String(name).replaceAll('\\', '/');
+  const segments = normalized.split('/');
+  if (!normalized || normalized.startsWith('/') || /^[a-z]:\//i.test(normalized)
+    || segments.some((segment) => !segment || segment === '.' || segment === '..')
+    || /[\0-\x1f\x7f]/.test(normalized)) throw zipError('zipUnsafeEntry');
+  return normalized;
+}
+
+export async function unlockZip(source, password, signal) {
+  const { BlobReader, BlobWriter, ERR_ENCRYPTED, ERR_INVALID_PASSWORD, ERR_UNSAFE_FILENAME, ZipReader } = await import('../vendor/generated/zip-vendor.js');
+  signal.throwIfAborted();
+  const reader = new ZipReader(new BlobReader(source), {
+    password,
+    checkAuthenticationCode: true,
+    checkCrc32: true,
+    strictness: 'strict',
+    useWebWorkers: false,
+  });
+  try {
+    const entries = await reader.getEntries({ checkAmbiguity: true, filenameValidation: 'strict' });
+    const files = entries.filter((entry) => !entry.directory);
+    if (!files.length) throw zipError('zipEmpty');
+    if (files.length > MAX_PDF_PAGES) throw zipError('zipTooManyEntries');
+    if (!files.some((entry) => entry.encrypted)) throw zipError('zipNotEncrypted');
+    const names = new Set();
+    const safeEntries = [];
+    let totalSize = 0;
+    for (const entry of files) {
+      const name = safeZipEntryName(entry.filename);
+      if (entry.symlink || names.has(name)) throw zipError('zipUnsafeEntry');
+      names.add(name);
+      if (!Number.isSafeInteger(entry.uncompressedSize) || entry.uncompressedSize < 0) throw zipError('zipReadError');
+      totalSize += entry.uncompressedSize;
+      if (entry.uncompressedSize > MAX_ZIP_BYTES || totalSize > MAX_ZIP_BYTES) throw zipError('zipExtractTooLarge');
+      safeEntries.push({ entry, name });
+    }
+    const output = [];
+    for (const { entry, name } of safeEntries) {
+      signal.throwIfAborted();
+      const blob = await entry.getData(new BlobWriter(), {
+        password,
+        checkAuthenticationCode: true,
+        checkCrc32: true,
+        checkOverlappingEntry: true,
+        signal,
+        strictness: 'strict',
+      });
+      if (blob.size !== entry.uncompressedSize) throw zipError('zipReadError');
+      output.push({ name, blob });
+    }
+    return output;
+  } catch (error) {
+    if (error?.message === ERR_INVALID_PASSWORD || error?.message === ERR_ENCRYPTED) throw zipError('zipWrongPassword');
+    if (error?.message === ERR_UNSAFE_FILENAME) throw zipError('zipUnsafeEntry');
+    if (error?.handledZipError) throw error;
+    throw zipError('zipReadError');
+  } finally {
+    await reader.close().catch(() => {});
+  }
+}
+
+export async function zipBlobs(entries, signal, { password = '' } = {}) {
   if (entries.length > MAX_PDF_PAGES) throw new Error(t('tooManyPages'));
+  let totalSize = 0;
+  for (const { blob } of entries) {
+    totalSize += blob.size;
+    if (blob.size > MAX_ZIP_BYTES || totalSize > MAX_ZIP_BYTES) throw new Error(t('zipTooLarge'));
+  }
+  if (password) return encryptedZipBlobs(entries, signal, password);
   const encoder = new TextEncoder();
   const parts = [];
   const central = [];
@@ -35,7 +127,7 @@ export async function zipBlobs(entries, signal) {
   for (const { name, blob } of entries) {
     signal.throwIfAborted();
     const filename = encoder.encode(name);
-    if (filename.length > 65535 || blob.size > MAX_ZIP_BYTES || offset + blob.size > MAX_ZIP_BYTES) throw new Error(t('zipTooLarge'));
+    if (filename.length > 65535 || offset + blob.size > MAX_ZIP_BYTES) throw new Error(t('zipTooLarge'));
     const checksum = await crc32(blob, signal);
     const header = new ArrayBuffer(30);
     const local = new DataView(header);

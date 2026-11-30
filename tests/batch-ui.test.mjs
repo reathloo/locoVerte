@@ -22,6 +22,13 @@ test('batch adjustments stay independent and apply metadata removal per file', a
   window.HTMLCanvasElement.prototype.toDataURL = () => 'data:,';
   await import('../src/main.js');
 
+  const protect = document.querySelector('#protect-download');
+  assert.equal(document.querySelector('#protection-fields').hidden, true);
+  protect.checked = true;
+  protect.dispatchEvent(new Event('change', { bubbles: true }));
+  assert.equal(document.querySelector('#protection-fields').hidden, false);
+  assert.equal(document.querySelector('#download-password').disabled, false);
+
   const rows = () => [...document.querySelectorAll('.batch-item')];
   const waitFor = async (ready) => {
     for (let attempt = 0; attempt < 200; attempt++) {
@@ -37,6 +44,20 @@ test('batch adjustments stay independent and apply metadata removal per file', a
     input.files = transfer.files;
     input.dispatchEvent(new Event('change', { bubbles: true }));
   };
+
+  const protectedZip = await zipBlobs(
+    [{ name: 'private.txt', blob: new Blob(['secret']) }],
+    new AbortController().signal,
+    { password: 'password123' },
+  );
+  choose(new File([await protectedZip.arrayBuffer()], 'protected.zip', { type: 'application/zip' }));
+  await waitFor(() => document.querySelector('#zip-unlock-options').hidden === false);
+  assert.equal(document.querySelector('#process').textContent, 'Remove password locally');
+  document.querySelector('#zip-password').value = 'password123';
+  document.querySelector('#process').click();
+  await waitFor(() => document.querySelector('#download').hidden === false);
+  assert.match(document.querySelector('#result-stats').textContent, /Password removed/);
+  document.querySelector('#remove-file').click();
 
   const archive = await zipBlobs([
     { name: 'xl/workbook.xml', blob: new Blob(['<root/>']) },

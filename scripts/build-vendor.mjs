@@ -7,7 +7,7 @@ await rm('vendor/generated', { recursive: true, force: true });
 await mkdir('vendor/generated', { recursive: true });
 
 await build({
-  entryPoints: ['scripts/media-vendor.js', 'scripts/gif-vendor.js', 'scripts/tiff-vendor.js'],
+  entryPoints: ['scripts/media-vendor.js', 'scripts/gif-vendor.js', 'scripts/tiff-vendor.js', 'scripts/zip-vendor.js'],
   outdir: 'vendor/generated',
   bundle: true,
   format: 'esm',
@@ -48,6 +48,7 @@ const generatedLicenses = [
   ['@mediabunny/mp3-encoder', 'MP3-ENCODER-LICENSE'],
   ['gifuct-js', 'GIFUCT-LICENSE'],
   ['utif', 'UTIF-LICENSE'],
+  ['@zip.js/zip.js', 'ZIPJS-LICENSE'],
 ].map(([name, filename]) => copyFile(`node_modules/${name}/LICENSE`, `vendor/generated/${filename}`));
 
 await Promise.all([

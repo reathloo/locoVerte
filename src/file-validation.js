@@ -37,6 +37,9 @@ export async function validateFile(file) {
   const limit = type.startsWith('audio/') || type.startsWith('video/') ? MAX_MEDIA_FILE_SIZE : MAX_FILE_SIZE;
   if (file.size > limit) throw new Error(t('fileTooLarge', { limit: Math.round(limit / 1024 ** 2) }));
   if (type === 'office/zip') {
+    if (file.type === 'application/zip' || lowerName.endsWith('.zip')) {
+      return new File([file], file.name, { type: 'application/zip', lastModified: file.lastModified });
+    }
     const archive = await officeEntries(file);
     const documentType = archive.has('word/document.xml') ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
       : archive.has('xl/workbook.xml') ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'

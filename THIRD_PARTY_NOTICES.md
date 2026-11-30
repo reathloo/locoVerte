@@ -13,5 +13,6 @@ The original locoVerte code is licensed under GPL-3.0-only; see [LICENSE](LICENS
 | gifuct-js | MIT | `vendor/generated/GIFUCT-LICENSE` | [matt-way/gifuct-js](https://github.com/matt-way/gifuct-js) |
 | UTIF.js | MIT | `vendor/generated/UTIF-LICENSE` | [photopea/UTIF.js](https://github.com/photopea/UTIF.js) |
 | pako (used by UTIF.js) | MIT and zlib | `vendor/generated/PAKO-LICENSE`, `vendor/generated/PAKO-ZLIB-NOTICE` | [nodeca/pako](https://github.com/nodeca/pako) |
+| zip.js | BSD-3-Clause | `vendor/generated/ZIPJS-LICENSE` | [gildas-lormeau/zip.js](https://github.com/gildas-lormeau/zip.js) |
 
 The generated media bundle includes `vendor/generated/media-vendor.js.LEGAL.txt` with build-time notices. `vendor/generated/MP3-ENCODER-README.md` records the exact LAME, Emscripten, bridge-source, and WebAssembly provenance published by the encoder package. The build script copies the applicable license and provenance texts for the media, GIF, and TIFF bundles from installed packages into `vendor/generated/`.

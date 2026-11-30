@@ -11,6 +11,9 @@ importers:
       '@mediabunny/mp3-encoder':
         specifier: 1.65.0
         version: 1.65.0(mediabunny@1.65.0)
+      '@zip.js/zip.js':
+        specifier: 2.25.1
+        version: 2.25.1
       gifenc:
         specifier: 1.0.3
         version: 1.0.3
@@ -422,6 +425,10 @@ packages:
   '@xmldom/xmldom@0.9.12':
     resolution: {integrity: sha512-5AXjrcMClTryPe9LgZrygpB1lj7s0S9E0+W+AHaVKAVyHanafK86iPSvG5xHVSp/jC+VH1UXu0TAEmY279xH7A==}
     engines: {node: '>=14.6'}
+
+  '@zip.js/zip.js@2.25.1':
+    resolution: {integrity: sha512-/ZRBU5LNmnmj/4SGnvSmYe5UMavqeOg4MvfoMhAr0CRQGpRITwOJ8QD+9ppCIEkuzXJVDz0pIc8ZHCXoKCio1Q==}
+    engines: {bun: '>=0.7.0', deno: '>=1.0.0', node: '>=18.0.0'}
 
   acorn-jsx@5.3.2:
     resolution: {integrity: sha512-rq9s+JNhf0IChjtDXxllJ7g41oZk5SlXtp0LHwyA5cejwn7vKmKp4pPri6YEePv2PU65sAsegbXtIinmDFDXgQ==}
@@ -1818,6 +1825,8 @@ snapshots:
       '@types/node': 26.6.5
 
   '@xmldom/xmldom@0.9.12': {}
+
+  '@zip.js/zip.js@2.25.1': {}
 
   acorn-jsx@5.3.2(acorn@8.19.0):
     dependencies:

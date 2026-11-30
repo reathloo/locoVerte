@@ -3,7 +3,7 @@ import { initPreferences } from './preferences.js';
 import { validateFile } from './file-validation.js';
 import { docxToText, xlsxToCsv } from './office-conversion.js';
 import { officeToPdf as officeToPdfImpl, pptxToText } from './office-conversion.js';
-import { zipBlobs } from './zip.js';
+import { unlockZip, zipBlobs } from './zip.js';
 import { fillUploadField } from './upload-field.js';
 import { installFileDrop } from './file-drop.js';
 import { imageFromPaste, readClipboardImage } from './clipboard-image.js';
@@ -61,6 +61,10 @@ const quality = $('quality');
 const format = $('format');
 const target = $('target-size');
 const outputName = $('output-name');
+const protectionControls = {
+  single: { toggle: 'protect-download', fields: 'protection-fields', password: 'download-password', confirm: 'download-password-confirm' },
+  batch: { toggle: 'batch-protect-download', fields: 'batch-protection-fields', password: 'batch-download-password', confirm: 'batch-download-password-confirm' },
+};
 let file = null;
 let result = null;
 let operation = null;
@@ -133,6 +137,7 @@ const formats = {
   'image/tiff': imageOutputs,
   'image/heic': imageOutputs,
   'application/pdf': pdfOutputs,
+  'application/zip': [['application/zip', 'ZIP']],
   'audio/mpeg': audioOutputs,
   'audio/mp4': audioOutputs,
   'audio/aac': audioOutputs,
@@ -255,13 +260,14 @@ function stopEstimate() {
 }
 
 function setBusy(busy) {
-  for (const control of [quality, format, target, outputName, $('max-dimension'), $('output-width'), $('output-height'), $('rotation'), $('square-mode'), $('background-fill'), $('remove-metadata'), $('remove-comments'), $('accept-changes'), $('process')]) control.disabled = busy;
+  for (const control of [quality, format, target, outputName, $('max-dimension'), $('output-width'), $('output-height'), $('rotation'), $('square-mode'), $('background-fill'), $('remove-metadata'), $('remove-comments'), $('accept-changes'), $('protect-download'), $('download-password'), $('download-password-confirm'), $('zip-password'), $('process')]) control.disabled = busy;
   $('background-color').disabled = busy || !$('background-fill').checked;
   $('cancel').hidden = !busy;
   $('progress').hidden = !busy;
   $('estimate').hidden = busy || !file || !!result;
   $('workspace').setAttribute('aria-busy', String(busy));
-  $('process').textContent = t(busy ? 'processing' : 'process');
+  $('process').textContent = t(busy ? 'processing' : file?.type === 'application/zip' ? 'unlockZip' : 'process');
+  syncProtectionFields('single');
   renderPdfPages();
   if (items.length > 1) renderBatch();
 }
@@ -298,15 +304,17 @@ function renderSettings() {
   const isAudio = file.type.startsWith('audio/');
   const isVideo = file.type.startsWith('video/');
   const isOffice = file.type.includes('officedocument');
+  const isZip = file.type === 'application/zip';
   const isPdfText = isPdf && outputType === 'text/plain';
   const gifToVideo = file.type === 'image/gif' && outputType.startsWith('video/');
   const unchangedGif = file.type === 'image/gif' && outputType === 'image/gif';
-  const hasQuality = !isPdfText && !isOffice;
+  const hasQuality = !isPdfText && !isOffice && !isZip;
   const isImageOutput = file.type.startsWith('image/') && outputType.startsWith('image/');
   $('quality-row').hidden = !hasQuality;
-  $('format-row').hidden = false;
+  $('zip-unlock-options').hidden = !isZip;
+  $('format-row').hidden = isZip;
   const isImage = file.type.startsWith('image/');
-  $('adjust-options').hidden = false;
+  $('adjust-options').hidden = isZip;
   $('pdf-pages-tools').hidden = !isPdf;
   $('adjust-label').textContent = t(isPdf ? 'pdfAdjust' : isImage ? 'imageAdjust' : 'fileAdjust');
   $('office-options').hidden = !file.type.includes('wordprocessingml') || outputType !== file.type;
@@ -327,7 +335,7 @@ function renderSettings() {
   $('file-name').textContent = file.name;
   $('file-name').title = file.name;
   $('file-size').textContent = formatBytes(file.size);
-  $('file-kind').textContent = isOffice ? (file.type.includes('wordprocessingml') ? 'DOCX' : file.type.includes('spreadsheetml') ? 'XLSX' : 'PPTX')
+  $('file-kind').textContent = isZip ? 'ZIP' : isOffice ? (file.type.includes('wordprocessingml') ? 'DOCX' : file.type.includes('spreadsheetml') ? 'XLSX' : 'PPTX')
     : file.type === 'audio/mpeg' ? 'MP3' : file.type === 'audio/wav' ? 'WAV' : isPdf ? 'PDF' : file.type.split('/')[1].toUpperCase().replace('JPEG', 'JPG');
   if (!hasQuality) { $('quality-warning').hidden = true; return; }
   const level = strength > 65 ? 'low' : strength > 30 ? 'medium' : 'good';
@@ -382,7 +390,7 @@ function renderResult() {
   const { blob, source, targetBytes, sameFormat, keepOriginal, isPdf, reducedFurther, image } = result;
   const saved = source.size - blob.size;
   const targetNote = targetBytes ? ` ${t(blob.size <= targetBytes ? 'targetReached' : 'targetNotReached')}` : '';
-  $('result-stats').textContent = !sameFormat
+  $('result-stats').textContent = result.unlocked ? t(result.unlockedCount === 1 ? 'zipUnlockedSingle' : 'zipUnlockedMany') : !sameFormat
     ? t('convertedResult', { result: formatBytes(blob.size), original: formatBytes(source.size), target: targetNote })
     : saved > 0
       ? t('savedResult', { result: formatBytes(blob.size), original: formatBytes(source.size), percent: Math.round(saved / source.size * 100), target: targetNote })
@@ -414,7 +422,7 @@ function render() {
   renderResult();
   renderPdfPages();
   if (items.length > 1) renderBatch();
-  $('process').textContent = t(operation ? 'processing' : 'process');
+  $('process').textContent = t(operation ? 'processing' : file?.type === 'application/zip' ? 'unlockZip' : 'process');
   if (progressMessage) $('progress').textContent = t(progressMessage.key, progressMessage.values);
 }
 
@@ -466,6 +474,8 @@ async function selectFiles(candidates) {
     } catch (error) { errors.push(`${candidate.name}: ${error.message}`); }
   }
   if (version !== selectionVersion) return;
+  if ((items.some((item) => item.source.type === 'application/zip') || accepted.some(({ source }) => source.type === 'application/zip'))
+    && items.length + accepted.length !== 1) return showError(t('zipSingleOnly'));
   if (accepted.some(({ source }) => /^(audio|video)\//.test(source.type) || source.type === 'image/gif')) await checkMediaCapabilities();
   if (version !== selectionVersion) return;
   for (const item of accepted) {
@@ -491,7 +501,9 @@ async function selectFiles(candidates) {
     $('adjust-options').open = false;
     $('remove-comments').checked = false;
     $('accept-changes').checked = false;
+    $('zip-password').value = '';
   }
+  if (accepted[0]?.source.type === 'application/zip') clearProtection('single');
   mergedPdf = null;
   if (items.length === 1) {
     items[0].outputType = format.value;
@@ -641,6 +653,8 @@ function renderBatch() {
   const strength = Number($('batch-quality').value);
   $('batch-count').textContent = t('batchCount', { count: items.length });
   $('batch-quality').disabled = busy;
+  $('batch-protect-download').disabled = busy;
+  syncProtectionFields('batch');
   $('batch-quality-output').textContent = t(strength <= 30 ? 'gentle' : strength <= 65 ? 'balanced' : 'strong');
   $('batch-quality').setAttribute('aria-valuetext', $('batch-quality-output').textContent);
   $('batch-workspace').dataset.quality = strength > 65 ? 'low' : strength > 30 ? 'medium' : 'good';
@@ -727,7 +741,7 @@ function outputFilename(current) {
   return current.filename ?? `${current.source.name.replace(/\.[^.]+$/, '')}${t(current.sameFormat ? 'fileSuffix' : 'convertedSuffix')}.${extensions[current.blob.type] ?? officeExtensions[current.blob.type]}`;
 }
 
-function downloadResult(current) {
+function triggerDownload(current) {
   const url = URL.createObjectURL(current.blob);
   const link = document.createElement('a');
   link.href = url;
@@ -736,6 +750,47 @@ function downloadResult(current) {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+function protectionPassword(mode) {
+  const controls = protectionControls[mode];
+  if (!$(controls.toggle).checked) return '';
+  const password = $(controls.password).value;
+  if (password.length < 8) throw new Error(t('passwordTooShort'));
+  if (password !== $(controls.confirm).value) throw new Error(t('passwordsDoNotMatch'));
+  return password;
+}
+
+async function downloadResult(current, mode, signal) {
+  const password = protectionPassword(mode);
+  if (!password) return triggerDownload(current);
+  const filename = outputFilename(current);
+  const archive = await zipBlobs([{ name: filename, blob: current.blob }], signal, { password });
+  const basename = filename.replace(/\.[^.]+$/, '');
+  triggerDownload({ blob: archive, filename: `${basename}${t('protectedSuffix')}.zip` });
+}
+
+function syncProtectionFields(mode, focus = false) {
+  const controls = protectionControls[mode];
+  const enabled = $(controls.toggle).checked;
+  $(controls.fields).hidden = !enabled;
+  for (const id of [controls.password, controls.confirm]) $(id).disabled = !enabled || !!operation;
+  if (enabled && focus) $(controls.password).focus({ preventScroll: true });
+}
+
+function clearProtection(mode) {
+  const controls = protectionControls[mode];
+  $(controls.toggle).checked = false;
+  $(controls.password).value = '';
+  $(controls.confirm).value = '';
+  syncProtectionFields(mode);
+}
+
+for (const mode of Object.keys(protectionControls)) {
+  const controls = protectionControls[mode];
+  $(controls.toggle).addEventListener('change', () => { $('error').hidden = true; syncProtectionFields(mode, true); });
+  for (const id of [controls.password, controls.confirm]) $(id).addEventListener('input', () => { $('error').hidden = true; });
+  syncProtectionFields(mode);
 }
 
 function resetPdfPages() {
@@ -904,6 +959,8 @@ for (const [id, selectedOnly] of [['pdf-pages-save', false], ['pdf-pages-extract
     if (!file || !pdfPageDraft || operation || pdfPageDownloadBlocked) return;
     const plan = pdfPageDraft.filter((page) => !selectedOnly || page.selected);
     if (!plan.length) return showError(t('pdfPagesNoneSelected'));
+    try { protectionPassword('single'); }
+    catch (error) { return showError(error.message); }
     const controller = new AbortController();
     operation = controller;
     setBusy(true);
@@ -919,7 +976,7 @@ for (const [id, selectedOnly] of [['pdf-pages-save', false], ['pdf-pages-extract
         blob = (await compressPdf(blob, 69, null, controller.signal, () => {})).blob;
         blob = await stripPdfMetadata(blob, controller.signal);
       }
-      downloadResult({ blob, filename: `${file.name.replace(/\.pdf$/i, '')}${selectedOnly ? '-pages' : '-edited'}.pdf` });
+      await downloadResult({ blob, filename: `${file.name.replace(/\.pdf$/i, '')}${selectedOnly ? '-pages' : '-edited'}.pdf` }, 'single', controller.signal);
       $('error').hidden = true;
       started = true;
       pdfPageDownloadBlocked = true;
@@ -956,6 +1013,9 @@ $('remove-file').addEventListener('click', () => {
   $('workspace').hidden = true;
   $('error').hidden = true;
   $('app').classList.remove('has-file');
+  $('zip-password').value = '';
+  clearProtection('single');
+  clearProtection('batch');
   render();
   $('dropzone').focus();
 });
@@ -999,7 +1059,7 @@ $('batch-list').addEventListener('input', (event) => {
   const item = items.find((entry) => entry.id === Number(event.target.closest('.batch-item').dataset.id));
   if (item) item.adjust[field] = batchCheckboxes.has(field) ? event.target.checked : event.target.value;
 });
-$('batch-list').addEventListener('click', (event) => {
+$('batch-list').addEventListener('click', async (event) => {
   const button = event.target.closest('button[data-action]');
   if (!button) return;
   const item = items.find((entry) => entry.id === Number(button.closest('.batch-item').dataset.id));
@@ -1008,17 +1068,27 @@ $('batch-list').addEventListener('click', (event) => {
     openBatchRedaction(item).catch((error) => showError(error.message));
   } else if (button.dataset.action === 'download') {
     if (!item.result || item.downloadBlocked) return;
-    downloadResult(item.result);
-    item.downloaded = true;
+    try { protectionPassword('batch'); }
+    catch (error) { return showError(error.message); }
+    const controller = new AbortController();
+    operation = controller;
     item.downloadBlocked = true;
+    $('batch-progress').hidden = false;
+    $('batch-progress').textContent = t('protectingDownload');
     renderBatch();
-    $('batch-list').querySelector(`[data-id="${item.id}"] [data-action="download"]`)?.focus({ preventScroll: true });
     const current = item.result;
-    setTimeout(() => {
-      if (item.result !== current) return;
+    try {
+      await downloadResult(current, 'batch', controller.signal);
+      item.downloaded = true;
+    } catch (error) {
+      if (!controller.signal.aborted) showError(error instanceof Error ? error.message : t('processingError'));
+    } finally {
+      if (operation === controller) operation = null;
+      $('batch-progress').hidden = true;
       item.downloadBlocked = false;
       renderBatch();
-    }, 2000);
+      $('batch-list').querySelector(`[data-id="${item.id}"] [data-action="download"]`)?.focus({ preventScroll: true });
+    }
   } else if (button.dataset.action === 'remove') {
     if (batchRedactionItem === item) { batchRedactionEditor?.reset(); batchRedactionItem = null; }
     items.splice(items.indexOf(item), 1);
@@ -1039,6 +1109,8 @@ $('batch-zip').addEventListener('click', async () => {
   if (operation) return;
   const ready = items.filter((item) => item.result);
   if (!ready.length) return showError(t('zipNoResults'));
+  try { protectionPassword('batch'); }
+  catch (error) { return showError(error.message); }
   const controller = new AbortController();
   operation = controller;
   $('batch-progress').hidden = false;
@@ -1052,8 +1124,10 @@ $('batch-zip').addEventListener('click', async () => {
       names.set(name, count);
       return { name: count === 1 ? name : name.replace(/(\.[^.]+)$/, `-${count}$1`), blob: item.result.blob };
     });
-    const blob = await zipBlobs(entries, controller.signal);
-    downloadResult({ blob, filename: 'locoverte-results.zip' });
+    const password = protectionPassword('batch');
+    if (password) $('batch-progress').textContent = t('protectingDownload');
+    const blob = await zipBlobs(entries, controller.signal, { password });
+    triggerDownload({ blob, filename: password ? `locoverte-results${t('protectedSuffix')}.zip` : 'locoverte-results.zip' });
     $('batch-progress').textContent = ready.length === items.length ? t('zipStarted') : t('zipPartial', { count: ready.length, total: items.length });
   } catch (error) { if (!controller.signal.aborted) showError(error instanceof Error ? error.message : t('processingError')); }
   finally { operation = null; renderBatch(); }
@@ -1091,18 +1165,28 @@ $('merge-pdf').addEventListener('click', async () => {
     if (mergedPdf) $('merge-download').focus({ preventScroll: true });
   }
 });
-$('merge-download').addEventListener('click', () => {
+$('merge-download').addEventListener('click', async () => {
   if (!mergedPdf || mergedPdf.downloadBlocked) return;
+  try { protectionPassword('batch'); }
+  catch (error) { return showError(error.message); }
   const current = mergedPdf;
-  downloadResult(current);
-  current.downloaded = true;
+  const controller = new AbortController();
+  operation = controller;
   current.downloadBlocked = true;
+  $('batch-progress').hidden = false;
+  $('batch-progress').textContent = t('protectingDownload');
   renderBatch();
-  setTimeout(() => {
-    if (mergedPdf !== current) return;
+  try {
+    await downloadResult(current, 'batch', controller.signal);
+    current.downloaded = true;
+  } catch (error) {
+    if (!controller.signal.aborted) showError(error instanceof Error ? error.message : t('processingError'));
+  } finally {
+    if (operation === controller) operation = null;
+    $('batch-progress').hidden = true;
     current.downloadBlocked = false;
     renderBatch();
-  }, 2000);
+  }
 });
 quality.addEventListener('input', changed);
 $('remove-metadata').addEventListener('change', changed);
@@ -1140,6 +1224,7 @@ for (const id of ['max-dimension', 'output-width', 'output-height']) $(id).addEv
 for (const id of ['rotation', 'square-mode', 'background-color']) $(id).addEventListener('change', changed);
 $('background-fill').addEventListener('change', () => { $('background-color').disabled = !$('background-fill').checked; changed(); });
 target.addEventListener('input', () => { clearResult(); if (items.length === 1) items[0].result = null; $('error').hidden = true; scheduleEstimate(); });
+$('zip-password').addEventListener('input', () => { $('error').hidden = true; });
 outputName.addEventListener('input', () => {
   $('error').hidden = true;
   if (result) {
@@ -1227,6 +1312,38 @@ $('batch-process').addEventListener('click', async () => {
 $('process').addEventListener('click', async () => {
   if (!file || operation) return;
   const source = file;
+  if (source.type === 'application/zip') {
+    const password = $('zip-password').value;
+    if (!password) return showError(t('enterZipPassword'));
+    stopEstimate();
+    clearResult();
+    $('error').hidden = true;
+    const controller = new AbortController();
+    operation = controller;
+    setBusy(true);
+    $('progress').textContent = t('unlockingZip');
+    try {
+      const entries = await unlockZip(source, password, controller.signal);
+      $('zip-password').value = '';
+      let blob;
+      let filename;
+      if (entries.length === 1) {
+        ({ blob } = entries[0]);
+        filename = entries[0].name.split('/').at(-1);
+      } else {
+        blob = await zipBlobs(entries, controller.signal);
+        filename = `${source.name.replace(/\.zip$/i, '')}${t('unlockedSuffix')}.zip`;
+      }
+      result = { blob, source, filename, sameFormat: false, keepOriginal: false, isPdf: false, unlocked: true, unlockedCount: entries.length };
+      renderResult();
+      $('download').focus({ preventScroll: true });
+    } catch (error) {
+      if (!controller.signal.aborted) showError(error instanceof Error ? error.message : t('zipReadError'));
+    } finally {
+      if (operation === controller) { operation = null; setBusy(false); }
+    }
+    return;
+  }
   const config = settings();
   let targetBytes;
   let options = {};
@@ -1285,21 +1402,28 @@ $('process').addEventListener('click', async () => {
   }
 });
 
-$('download').addEventListener('click', () => {
+$('download').addEventListener('click', async () => {
   if (!result || $('download').disabled) return;
-  try { applyOutputName(result); }
+  try { applyOutputName(result); protectionPassword('single'); }
   catch (error) { return showError(error.message); }
   const current = result;
-  downloadResult(result);
-  downloadStarted = true;
+  const controller = new AbortController();
+  operation = controller;
   $('download').disabled = true;
-  $('download-status').hidden = false;
-  renderResult();
-  downloadTimer = setTimeout(() => {
-    if (result !== current) return;
+  setBusy(true);
+  $('progress').textContent = t('protectingDownload');
+  try {
+    await downloadResult(current, 'single', controller.signal);
+    downloadStarted = true;
+    $('download-status').hidden = false;
+  } catch (error) {
+    if (!controller.signal.aborted) showError(error instanceof Error ? error.message : t('processingError'));
+  } finally {
+    if (operation === controller) operation = null;
+    setBusy(false);
     $('download').disabled = false;
     renderResult();
-  }, 2000);
+  }
 });
 
 const extensionApi = globalThis.browser ?? globalThis.chrome;

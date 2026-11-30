@@ -20,4 +20,6 @@ test('lightweight file validation recognizes image and media signatures', async 
   assert.equal(png.type, 'image/png');
   const mp4 = await validateFile(new File([Uint8Array.from([0, 0, 0, 20, 102, 116, 121, 112, 109, 112, 52, 50])], 'movie.mp4', { type: '' }));
   assert.equal(mp4.type, 'video/mp4');
+  const zip = await validateFile(new File([Uint8Array.from([0x50, 0x4b, 0x03, 0x04])], 'protected.zip', { type: '' }));
+  assert.equal(zip.type, 'application/zip');
 });
