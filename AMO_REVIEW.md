@@ -30,7 +30,7 @@ Version 0.2.10 addresses the obfuscated-code rejections of versions 0.2.8 and 0.
 
 `pnpm run build:vendor` performs all production steps that generate or copy third-party runtime code:
 
-- esbuild bundles the media, GIF, and TIFF entry points without minification from the exact dependencies in `pnpm-lock.yaml`;
+- esbuild bundles the media, GIF, TIFF, and ZIP-encryption entry points without minification from the exact dependencies in `pnpm-lock.yaml`;
 - the unminified pdf-lib 1.17.1 browser build is copied unmodified from its npm release;
 - PDF.js 6.5.438, its worker, and only the rendering resources used by locoVerte are copied unmodified from the `pdfjs-dist` npm release;
 - the applicable third-party license files are copied into the extension.
@@ -48,6 +48,7 @@ The extension contains no remotely hosted executable code. Conversion libraries 
 - gifenc 1.0.3: https://www.npmjs.com/package/gifenc/v/1.0.3
 - gifuct-js 2.1.2: https://www.npmjs.com/package/gifuct-js/v/2.1.2
 - UTIF 3.1.0: https://www.npmjs.com/package/utif/v/3.1.0
+- zip.js 2.25.1: https://www.npmjs.com/package/@zip.js/zip.js/v/2.25.1
 
 All packages are fetched from the public npm registry through pnpm using the submitted lockfile. No private registry or unpublished dependency is used.
 
@@ -55,8 +56,8 @@ All packages are fetched from the public npm registry through pnpm using the sub
 
 ## Permissions and data
 
-The `activeTab` and `scripting` permissions are used only when the user explicitly asks locoVerte to insert a processed file into a file input on the page from which the extension was opened. The extension has no backend, analytics, telemetry, account system, or file upload service. See `PRIVACY.md` for the complete English and German privacy policy.
+The `activeTab` and `scripting` permissions are used only when the user explicitly asks locoVerte to insert a processed file into a file input on the page from which the extension was opened. Password-protected downloads and ZIP unlocking use zip.js AES-256 encryption locally; passwords remain in the extension page only, are not persisted, and unlock passwords are cleared after successful decryption. The extension has no backend, analytics, telemetry, account system, or file upload service. See `PRIVACY.md` for the complete English and German privacy policy.
 
 ## Validator result
 
-`web-ext lint` 10.7.0 reports zero errors and two warnings for the packaged extension. Both are dynamic-import warnings in the official PDF.js 6.5.438 files (`vendor/pdfjs/pdf.mjs` and `vendor/pdfjs/pdf.worker.mjs`). PDF.js is loaded only from the packaged extension; the extension CSP permits scripts and connections only from `self`. The submitted source and CI workflow perform this check against the packaged files rather than the development tree.
+`web-ext lint` reports zero errors and three warnings for the packaged extension. Two are dynamic-import warnings in the official PDF.js 6.5.438 files (`vendor/pdfjs/pdf.mjs` and `vendor/pdfjs/pdf.worker.mjs`). The third is the optional codec-loader path in the readable zip.js bundle (`vendor/generated/zip-vendor.js`); locoVerte creates stored archives with `useWebWorkers: false`, does not configure an external codec URI, and loads every runtime file from the packaged extension. The extension CSP permits scripts and connections only from `self`. The submitted source and CI workflow perform this check against the packaged files rather than the development tree.

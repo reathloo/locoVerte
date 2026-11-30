@@ -13,6 +13,8 @@ locoVerte is an offline-first browser extension for images, PDFs, Office documen
 - Inspect and remove common metadata.
 - Redact image and PDF areas locally.
 - Reorder, remove, number, watermark, or resize PDF pages.
+- Download results in an AES-256 password-protected ZIP.
+- Remove the password from an AES-encrypted ZIP locally after entering it once.
 - Insert a processed file into a website upload field when requested.
 
 ## Supported formats
@@ -21,6 +23,7 @@ locoVerte is an offline-first browser extension for images, PDFs, Office documen
 | --- | --- |
 | JPEG, PNG, WebP, AVIF, BMP, GIF, TIFF, HEIC | JPEG, PNG, WebP, GIF, AVIF, PDF |
 | PDF | Optimized PDF, text, or page images |
+| AES-encrypted ZIP | Unprotected file or ZIP after password entry |
 | DOCX, XLSX, PPTX | Simplified PDF, text, or CSV |
 | MP3, M4A, AAC, OGG, FLAC, WAV | Common audio formats |
 | MP4, MOV, WebM, MKV, MPEG-TS | Video, animated GIF, frame, or audio |
