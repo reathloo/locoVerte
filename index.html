@@ -119,7 +119,7 @@
               <input id="output-name" type="text" maxlength="100" autocomplete="off" data-i18n-placeholder="outputNamePlaceholder" placeholder="Keep suggested name">
             </div>
             <div class="download-protection">
-              <label class="metadata-option"><input id="protect-download" type="checkbox"><span><strong data-i18n="protectDownload">Password-protect download</strong><small data-i18n="protectDownloadHelp">Creates an AES-256 encrypted ZIP. The file name remains visible; the password stays in this tab.</small></span></label>
+              <label class="metadata-option"><input id="protect-download" type="checkbox"><span><strong data-i18n="protectDownload">Password-protect download</strong><small data-i18n="protectDownloadHelp">Creates an AES-256 encrypted ZIP. Windows File Explorer cannot open it; use 7-Zip, WinRAR, or locoVerte to remove the password. File names remain visible; the password stays only in this tab.</small></span></label>
               <div id="protection-fields" class="password-fields" hidden>
                 <div class="adjust-field"><label for="download-password" data-i18n="downloadPassword">Password</label><input id="download-password" type="password" minlength="8" maxlength="256" autocomplete="new-password"></div>
                 <div class="adjust-field"><label for="download-password-confirm" data-i18n="confirmPassword">Confirm password</label><input id="download-password-confirm" type="password" minlength="8" maxlength="256" autocomplete="new-password"></div>
@@ -182,7 +182,7 @@
           </div>
           <p id="batch-pdf-notice" class="warning" data-i18n="batchPdfNotice" hidden>Strong PDF compression creates image-only pages.</p>
           <div class="download-protection batch-protection">
-            <label class="metadata-option"><input id="batch-protect-download" type="checkbox"><span><strong data-i18n="protectBatchDownloads">Password-protect downloads</strong><small data-i18n="protectDownloadHelp">Creates an AES-256 encrypted ZIP. The file name remains visible; the password stays in this tab.</small></span></label>
+            <label class="metadata-option"><input id="batch-protect-download" type="checkbox"><span><strong data-i18n="protectBatchDownloads">Password-protect downloads</strong><small data-i18n="protectDownloadHelp">Creates an AES-256 encrypted ZIP. Windows File Explorer cannot open it; use 7-Zip, WinRAR, or locoVerte to remove the password. File names remain visible; the password stays only in this tab.</small></span></label>
             <div id="batch-protection-fields" class="password-fields" hidden>
               <div class="adjust-field"><label for="batch-download-password" data-i18n="downloadPassword">Password</label><input id="batch-download-password" type="password" minlength="8" maxlength="256" autocomplete="new-password"></div>
               <div class="adjust-field"><label for="batch-download-password-confirm" data-i18n="confirmPassword">Confirm password</label><input id="batch-download-password-confirm" type="password" minlength="8" maxlength="256" autocomplete="new-password"></div>

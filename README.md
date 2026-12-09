@@ -31,6 +31,9 @@ locoVerte is an offline-first browser extension for images, PDFs, Office documen
 > [!NOTE]
 > Available media formats depend on your browser's codec support. PDF and Office conversions may simplify layout or remove searchable text, links, forms, and signatures.
 
+> [!IMPORTANT]
+> Windows File Explorer cannot open AES-256 encrypted ZIP files. Open protected downloads with 7-Zip, WinRAR, or locoVerte's local password-removal feature.
+
 ## Install
 
 1. Download the latest `locoverte-*.zip` from [GitHub Releases](https://github.com/reathloo/locoVerte/releases/latest).
