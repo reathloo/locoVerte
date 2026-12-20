@@ -6,6 +6,8 @@
 
 locoVerte is an offline-first browser extension for images, PDFs, Office documents, audio, and video. Your files stay on your device—no account, server, or upload is required.
 
+**locoVerte is available from the official [Firefox Add-ons store](https://addons.mozilla.org/en-US/firefox/addon/locoverte/).**
+
 ## Highlights
 
 - Convert multiple files with individual settings.
@@ -36,6 +38,12 @@ locoVerte is an offline-first browser extension for images, PDFs, Office documen
 
 ## Install
 
+### Firefox
+
+Install the signed extension from the [official Firefox Add-ons listing](https://addons.mozilla.org/en-US/firefox/addon/locoverte/). Store installations receive reviewed updates automatically.
+
+### Manual installation
+
 1. Download the latest `locoverte-*.zip` from [GitHub Releases](https://github.com/reathloo/locoVerte/releases/latest).
 2. Unzip the archive.
 3. Load the folder containing `manifest.json` in your browser:
@@ -45,7 +53,7 @@ locoVerte is an offline-first browser extension for images, PDFs, Office documen
 4. Open locoVerte from the browser toolbar.
 
 > [!IMPORTANT]
-> GitHub installations do not update automatically. Firefox also removes temporary add-ons after a restart.
+> Manual GitHub installations do not update automatically. Firefox also removes temporary add-ons after a restart; use the Firefox Add-ons version for a persistent, automatically updated installation.
 
 ## Privacy
 
